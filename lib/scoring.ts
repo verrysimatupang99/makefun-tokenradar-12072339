@@ -1,7 +1,7 @@
 // Deterministic scoring functions. The board order is implied value alone;
 // probability, confidence and difficulty are decision-support scores shown beside it.
 
-import type { CategoryComp, RouteKind, Snapshot, SnapshotProtocol } from './types.ts';
+import type { CategoryComp, RouteKind, ScaleRegression, Snapshot, SnapshotProtocol } from './types.ts';
 import { ageDays, clamp, finite } from './util.ts';
 import { compFor } from './comps.ts';
 
@@ -23,32 +23,43 @@ export function impliedValue(
   p: SnapshotProtocol,
   snapshot: Snapshot,
   comps: Map<string, CategoryComp>,
-  globalMedian: number,
+  globalResidual: number,
+  scale: ScaleRegression,
 ): {
   implied: number;
   neutralMomentum: number;
   globalMultiple: number;
   comp: CategoryComp;
+  scaleRatio: number;
+  categoryPremium: number;
+  effectiveMultiple: number;
   momentum: number;
   maturity: number;
   distribution: number;
-  watch: number;
 } {
-  const comp = compFor(p.category, comps, globalMedian);
+  const comp = compFor(p.category, comps, globalResidual);
   const momentum = momentumMultiplier(p.change_7d).mult;
   const maturity = maturityMultiplier(ageDays(snapshot.as_of, p.listed_at));
   const distribution = distributionMultiplier(p.chains.length);
-  const watch = snapshot.watchlist.includes(p.slug) ? 1.04 : 1;
-  const base = p.tvl_usd * maturity * distribution * watch;
+  // Tokenized comparables show diminishing mcap/TVL as protocols scale. The
+  // regression supplies the base ratio at this row's TVL; the shrunk category
+  // residual then only moves the row above or below that scale curve.
+  const scaleRatio = Math.exp(scale.intercept + (scale.elasticity - 1) * Math.log(Math.max(1, p.tvl_usd)));
+  const rawPremium = globalResidual > 0 ? comp.shrunk_residual / globalResidual : 1;
+  const categoryPremium = clamp(rawPremium, 0.45, 2.2);
+  const effectiveMultiple = scaleRatio * categoryPremium;
+  const base = p.tvl_usd * maturity * distribution;
   return {
-    implied: Math.max(1, Math.round(base * comp.shrunk_multiple * momentum)),
-    neutralMomentum: Math.max(1, Math.round(base * comp.shrunk_multiple)),
-    globalMultiple: Math.max(1, Math.round(base * globalMedian * momentum)),
+    implied: Math.max(1, Math.round(base * effectiveMultiple * momentum)),
+    neutralMomentum: Math.max(1, Math.round(base * effectiveMultiple)),
+    globalMultiple: Math.max(1, Math.round(base * scaleRatio * momentum)),
     comp,
+    scaleRatio,
+    categoryPremium,
+    effectiveMultiple,
     momentum,
     maturity,
     distribution,
-    watch,
   };
 }
 

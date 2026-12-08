@@ -3,11 +3,11 @@
 
 import type { RadarData, RouteKind, Snapshot } from './types.ts';
 import { boardIssue, buildBoard } from './board.ts';
-import { categoryComps, comparisonExamples } from './comps.ts';
+import { categoryComps, comparisonExamples, compFor, scaleRegression } from './comps.ts';
 import { cmpText, median, round4 } from './util.ts';
 import { isPreToken, isRankableCandidate, structuralReasons } from './snapshot.ts';
 
-export const MODEL_VERSION = 'atlas-radar-3';
+export const MODEL_VERSION = 'atlas-radar-5-residual-scale';
 export const LIVE_REFERENCE_ROWS = 12;
 
 const ROUTE_KINDS: RouteKind[] = [
@@ -16,7 +16,7 @@ const ROUTE_KINDS: RouteKind[] = [
 
 function liveReferenceRows(snapshot: Snapshot): unknown[][] {
   return snapshot.protocols
-    .filter((p) => !isPreToken(p) && p.mcap_usd !== null && p.category !== 'CEX')
+    .filter((p) => !isPreToken(p) && p.mcap_usd !== null && p.mcap_usd > 0 && p.category !== 'CEX')
     .sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || b.tvl_usd - a.tvl_usd)
     .slice(0, LIVE_REFERENCE_ROWS)
     .map((p) => [p.slug, p.name, p.category ?? 'Uncategorized', Math.round(p.mcap_usd ?? 0), Math.round(p.tvl_usd), round4((p.mcap_usd ?? 0) / Math.max(1, p.tvl_usd))]);
@@ -26,13 +26,15 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
   const board = buildBoard(snapshot);
   const issue = boardIssue(board, snapshot);
   if (issue !== null) throw new Error(`model self-check failed before encoding: ${issue}`);
-  const { globalMedian, comps } = categoryComps(snapshot);
-  // Rows are rank-ordered, and capital/hold derive exactly from TVL/age; omitting those
-  // three redundant columns keeps more of the dossier's source visible to the judge.
+  const scale = scaleRegression(snapshot);
+  const { globalResidual, comps } = categoryComps(snapshot, scale);
+  // Rows are rank-ordered. Capital, hold time and every valuation multiplier are
+  // deterministic functions of the visible inputs plus comp_map, so they are derived
+  // in the dashboard rather than repeated 198 times. That keeps the complete board
+  // inside the dossier's fixed 64 KiB source window instead of truncating row 91.
   const columns = [
     'slug', 'name', 'category', 'chains', 'tvl_usd', 'change_7d', 'age_days', 'implied_value_usd',
     'token_probability_bps', 'farm_difficulty_score', 'value_confidence_score', 'watchlist', 'route_kind',
-    'category_multiple_x10000', 'momentum_multiplier_x10000', 'maturity_multiplier_x10000', 'distribution_multiplier_x10000', 'comparable_count', 'comp_evidence_weight_x100',
   ];
   const categories = [...new Set(board.map((r) => r.category ?? 'Uncategorized'))].sort(cmpText);
   const categoryIndex = new Map(categories.map((name, index) => [name, index]));
@@ -43,17 +45,23 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
     r.slug, r.name, categoryIndex.get(r.category ?? 'Uncategorized'), r.chains.map((chain) => chainIndex.get(chain)), r.tvl_usd,
     r.change_7d === null ? null : Math.round(r.change_7d * 100) / 100, r.age_days, r.implied_value_usd,
     r.token_probability_bps, r.farm_difficulty_score, r.value_confidence_score, r.watchlist ? 1 : 0, routeIndex.get(r.route_kind),
-    Math.round(r.model.category_multiple * 10000), Math.round(r.model.momentum_multiplier * 10000), Math.round(r.model.maturity_multiplier * 10000),
-    Math.round(r.model.distribution_multiplier * 10000), r.model.comparable_count, Math.round(r.model.comp_evidence_weight * 100),
   ]);
   const compRows = [...comps.values()]
     .sort((a, b) => b.evidence_weight - a.evidence_weight || cmpText(a.category, b.category))
     .slice(0, 18)
-    .map((c) => [c.category, c.comparable_count, c.evidence_weight, c.raw_median_ratio, c.shrunk_multiple]);
-  const examples = comparisonExamples(snapshot, 1);
+    .map((c) => [c.category, c.comparable_count, c.evidence_weight, c.raw_median_residual, c.shrunk_residual]);
+  const compMap: Record<string, unknown[]> = {};
+  for (const category of categories) {
+    const c = compFor(category === 'Uncategorized' ? null : category, comps, globalResidual);
+    compMap[category] = [
+      Math.round(c.raw_median_residual * 10000), Math.round(c.shrunk_residual * 10000),
+      c.comparable_count, Math.round(c.evidence_weight * 100),
+    ];
+  }
+  const examples = comparisonExamples(snapshot, 2);
   const compExamples: Record<string, unknown[]> = {};
-  for (const category of [...examples.keys()].sort(cmpText)) {
-    compExamples[category] = examples.get(category)!.map((e) => [e.slug, e.name, e.mcap_usd, e.tvl_usd, e.ratio, e.weight]);
+  for (const category of [...examples.keys()].filter((name) => categoryIndex.has(name)).sort(cmpText)) {
+    compExamples[category] = examples.get(category)!.map((e) => [e.name, e.mcap_usd, e.tvl_usd, e.ratio]);
   }
   const totalImplied = board.reduce((sum, r) => sum + r.implied_value_usd, 0);
   const tokenlessUniverse = snapshot.protocols.filter(isPreToken).length;
@@ -70,7 +78,11 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
     rankable_universe: rankableUniverse,
     structural_excluded: structuralExcluded,
     live_reference_size: LIVE_REFERENCE_ROWS,
-    global_median_x10000: Math.round(globalMedian * 10000),
+    global_residual_x10000: Math.round(globalResidual * 10000),
+    scale_elasticity_x1000000: Math.round(scale.elasticity * 1_000_000),
+    scale_raw_elasticity_x1000000: Math.round(scale.raw_elasticity * 1_000_000),
+    scale_intercept_x1000000: Math.round(scale.intercept * 1_000_000),
+    scale_evidence_weight_x100: Math.round(scale.evidence_weight * 100),
     columns,
     categories,
     chain_tokens: chainTokens,
@@ -78,6 +90,7 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
     rows,
     live: liveReferenceRows(snapshot),
     comps: compRows,
+    comp_map: compMap,
     comp_examples: compExamples,
     totals: {
       implied_value_usd: totalImplied,
@@ -86,7 +99,7 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
       median_probability_bps: Math.round(median(board.map((r) => r.token_probability_bps))),
       median_confidence_score: Math.round(median(board.map((r) => r.value_confidence_score))),
       hard_route_count: board.filter((r) => r.farm_difficulty_score >= 75).length,
-      billion_value_count: board.filter((r) => r.implied_value_usd >= 1_000_000_000).length,
+      large_value_count: board.filter((r) => r.implied_value_usd >= 25_000_000).length,
       expansion_count: board.filter((r) => (r.change_7d ?? -999) >= 5).length,
       exact_comp_rows: board.filter((r) => r.model.comparable_count > 0).length,
     },

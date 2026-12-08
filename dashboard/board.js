@@ -5,8 +5,8 @@ const D=window.D,R=D.R,U=window.U,$=id=>document.getElementById(id);
 const state={q:'',segment:'all',category:'all',chain:'all',sort:'value',selected:D.rows[0].slug};
 const segments=[
  ['all',`All ${D.rows.length} rows`,'complete rankable universe'],['core','House watchlist','40 required floor names'],['early','Below-floor early','radar beyond the floor'],
- ['growth','7d expansion ≥ +5%','reported growth cohort'],['conviction','High conviction','prob ≥62% and value ≥$100M'],['easy','Difficulty ≤ 55','lighter operating burden'],
- ['multichain','4+ chains','distribution surface'],['billion','Implied value ≥ $1B','large-cap launch surface']
+ ['growth','7d expansion ≥ +5%','reported growth cohort'],['conviction','High conviction','prob ≥62% and value ≥$25M'],['easy','Difficulty ≤ 55','lighter operating burden'],
+ ['multichain','4+ chains','distribution surface'],['large','Implied value ≥ $25M','large-launch surface']
 ];
 function setupControls(){
   $('segment').innerHTML=segments.map(([v,t])=>`<option value="${v}">${U.esc(t)}</option>`).join('');
@@ -30,10 +30,10 @@ function passSegment(r){
   if(state.segment==='core')return r.watch;
   if(state.segment==='early')return !r.watch&&r.tvl<R.floor_usd;
   if(state.segment==='growth')return (r.change??-999)>=5;
-  if(state.segment==='conviction')return r.prob>=62&&r.value>=100_000_000;
+  if(state.segment==='conviction')return r.prob>=62&&r.value>=25_000_000;
   if(state.segment==='easy')return r.difficulty<=55;
   if(state.segment==='multichain')return r.chains.length>=4;
-  if(state.segment==='billion')return r.value>=1_000_000_000;
+  if(state.segment==='large')return r.value>=25_000_000;
   return true;
 }
 function filteredRows(){
@@ -55,7 +55,8 @@ function renderHead(){
 }
 function rowHtml(r){
   const scope=r.watch?'wl-core':r.tvl>=R.floor_usd?'floor+':'early';
-  const line=`${scope} · ${r.comps}cmp · ${r.chains.length}ch · ${U.ageFmt(r.age)} · c${r.confidence}`;
+  const route={allocator:'ALC',rwa:'RWA',lending:'LND',derivative:'DRV',dex:'DEX',yield:'YLD',staking:'STK',payment:'PAY',insurance:'INS',index:'IDX',prediction:'PRD',infrastructure:'INF',incentive:'INC',generic:'GEN'}[r.kind]||'GEN';
+  const line=`${scope} · ${route} · ${r.comps}cmp · ${r.chains.length}ch · ${U.ageFmt(r.age)} · c${r.confidence}`;
   return `<tr data-slug="${U.esc(r.slug)}" class="${r.slug===state.selected?'selected':''}">
     <td class="rank">${r.rank}</td><td class="protocol-cell"><span class="protocol-name">${U.esc(r.name)}</span>${r.watch?'<span class="pill watch">WL</span>':''}<span class="protocol-slug">${U.esc(r.slug)} · ${U.esc(line)}</span></td>
     <td class="cat-cell">${U.esc(r.category)}</td><td class="chain-cell" title="${U.esc(r.chains.join(', '))}">${U.esc(r.chains.slice(0,2).join(' + '))}${r.chains.length>2?' +'+(r.chains.length-2):''}</td>

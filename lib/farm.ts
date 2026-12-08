@@ -153,6 +153,7 @@ export function farmSteps(p: SnapshotProtocol, age: number | null, kind: RouteKi
   const expansionStep = alt === null
     ? `The snapshot names only ${chain}, so do not fragment the wallet across chains; after one week, either increase the same position by no more than 25% or leave it unchanged with the reason written down. Cost: optional added capital plus about $3 gas. Time: 10 minutes.`
     : `After the first position settles, repeat a smaller $${expansionAmount} position on ${alt} only if the same account can be managed safely; otherwise depth on one chain is better than thin activity everywhere. Cost: the added position plus about $4 gas. Time: 15 minutes.`;
+  const costBudget = Math.max(18, Math.round(capital * 0.08));
   return [
     `Create a fresh wallet dedicated to ${p.name}, fund it with the native gas asset for ${chain}, label the position in a farm log, and store the recovery phrase offline. Cost: about $4 of gas. Time: 10 minutes.`,
     `Read ${p.name}'s ${dueDiligenceSubject(kind)} inside its own app or documentation; write down the exact exit restriction before sizing the farm. Cost: none. Time: 15 minutes.`,
@@ -160,8 +161,10 @@ export function farmSteps(p: SnapshotProtocol, age: number | null, kind: RouteKi
     `${primary.text} Cost: ${primary.cost}. Time: ${primary.time}.`,
     `${secondaryAction(kind, chain)} Cost: about $3 to $8 in fees depending on the chain. Time: 15 minutes after the first week.`,
     expansionStep,
+    `At day 14, compare gas, fees and slippage already spent with a written operating budget of $${costBudget}; if spend is above budget, the usage record is unclear, or exit terms changed, halve the position instead of adding activity. Cost: about $3 if reducing. Time: 20 minutes.`,
     `Make one real interaction every 7 days for ${weeks} weeks: deposit, withdraw a small slice, repay, compound, vote, settle or use the product's core flow. Cost: roughly $2 to $6 each week. Time: 10 minutes weekly.`,
     `Keep at least $${capital} in the position for ${hold} days, then reassess; exit early if TVL falls 20% from entry, withdrawal terms worsen, or points stop accruing. Cost: continued exposure to the position. Time: ${hold} days.`,
-    `Record the wallet address, entry date, transaction hashes, chain, position size and exit trigger in the farm log; verify any points or claim page only from links published inside ${p.name}'s own app. Cost: none. Time: 10 minutes.`,
+    `Before any future claim or points conversion, verify the announcement inside ${p.name}'s own app, inspect the transaction in the wallet preview, and never sign an unlimited approval or a message reached through a search or advertisement link. Cost: claim gas only. Time: 12 minutes before signing.`,
+    `Close the loop after the hold: withdraw or keep the position for a written reason, reconcile transaction hashes, fees, position size, points evidence and exit result in the farm log, and archive the proof offline. Cost: none. Time: 15 minutes.`,
   ];
 }

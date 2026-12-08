@@ -25,8 +25,16 @@ export interface CategoryComp {
   category: string;
   comparable_count: number;
   evidence_weight: number;
-  raw_median_ratio: number;
-  shrunk_multiple: number;
+  raw_median_residual: number;
+  shrunk_residual: number;
+}
+
+export interface ScaleRegression {
+  elasticity: number;
+  raw_elasticity: number;
+  intercept: number;
+  comparable_count: number;
+  evidence_weight: number;
 }
 
 export interface CompExample {
@@ -79,15 +87,19 @@ export interface BoardRow {
   route_kind: RouteKind;
   evidence_flags: string[];
   model: {
-    category_multiple: number;
-    raw_category_median: number;
-    global_median: number;
+    category_residual: number;
+    scale_ratio: number;
+    category_premium: number;
+    effective_multiple: number;
+    raw_category_residual: number;
+    global_residual: number;
     comparable_count: number;
     comp_evidence_weight: number;
     momentum_multiplier: number;
     maturity_multiplier: number;
     distribution_multiplier: number;
-    watchlist_multiplier: number;
+    regression_elasticity: number;
+    regression_intercept: number;
     neutral_momentum_value_usd: number;
     global_multiple_value_usd: number;
   };
@@ -105,7 +117,11 @@ export interface RadarData {
   rankable_universe: number;
   structural_excluded: number;
   live_reference_size: number;
-  global_median_x10000: number;
+  global_residual_x10000: number;
+  scale_elasticity_x1000000: number;
+  scale_raw_elasticity_x1000000: number;
+  scale_intercept_x1000000: number;
+  scale_evidence_weight_x100: number;
   columns: string[];
   categories: string[];
   chain_tokens: string[];
@@ -113,6 +129,7 @@ export interface RadarData {
   rows: unknown[][];
   live: unknown[][];
   comps: unknown[][];
+  comp_map: Record<string, unknown[]>;
   comp_examples: Record<string, unknown[]>;
   totals: Record<string, number>;
 }

@@ -4,15 +4,29 @@ window.D=(()=>{
 const R=window.RADAR,U=window.U;
 if(!R)return null;
 const ix=Object.fromEntries(R.columns.map((n,i)=>[n,i]));
-const rows=R.rows.map((a,i)=>({
-  rank:i+1,slug:a[ix.slug],name:a[ix.name],category:R.categories[a[ix.category]]||'Uncategorized',chains:a[ix.chains].map(c=>R.chain_tokens[c]),
-  tvl:a[ix.tvl_usd],change:a[ix.change_7d],age:a[ix.age_days],value:a[ix.implied_value_usd],prob:a[ix.token_probability_bps]/100,
-  difficulty:a[ix.farm_difficulty_score],confidence:a[ix.value_confidence_score],watch:a[ix.watchlist]===1,
-  capital:a[ix.tvl_usd]>=1e9?500:a[ix.tvl_usd]>=25e7?250:a[ix.tvl_usd]>=5e7?125:60,
-  hold:a[ix.age_days]===null||a[ix.age_days]===undefined?42:a[ix.age_days]<180?63:a[ix.age_days]<540?49:35,
-  kind:R.route_kinds[a[ix.route_kind]]||'generic',multiple:a[ix.category_multiple_x10000]/10000,momentum:a[ix.momentum_multiplier_x10000]/10000,
-  maturity:a[ix.maturity_multiplier_x10000]/10000,distribution:a[ix.distribution_multiplier_x10000]/10000,comps:a[ix.comparable_count],compWeight:a[ix.comp_evidence_weight_x100]/100
-}));
+const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+const rows=R.rows.map((a,i)=>{
+  const category=R.categories[a[ix.category]]||'Uncategorized',chains=a[ix.chains].map(c=>R.chain_tokens[c]);
+  const cm=R.comp_map[category]||[R.global_residual_x10000,R.global_residual_x10000,0,0];
+  const change=a[ix.change_7d],age=a[ix.age_days],tvl=a[ix.tvl_usd];
+  const global=R.global_residual_x10000/10000,residual=cm[1]/10000;
+  const elasticity=R.scale_elasticity_x1000000/1000000,intercept=R.scale_intercept_x1000000/1000000;
+  const scaleRatio=Math.exp(intercept+(elasticity-1)*Math.log(Math.max(1,tvl)));
+  const categoryPremium=clamp(global>0?residual/global:1,.45,2.2);
+  return {
+    rank:i+1,slug:a[ix.slug],name:a[ix.name],category,chains,
+    tvl,change,age,value:a[ix.implied_value_usd],prob:a[ix.token_probability_bps]/100,
+    difficulty:a[ix.farm_difficulty_score],confidence:a[ix.value_confidence_score],watch:a[ix.watchlist]===1,
+    capital:tvl>=1e9?500:tvl>=25e7?250:tvl>=5e7?125:60,
+    hold:age===null||age===undefined?42:age<180?63:age<540?49:35,
+    kind:R.route_kinds[a[ix.route_kind]]||'generic',residual,rawResidual:cm[0]/10000,
+    scaleRatio,categoryPremium,effectiveMultiple:scaleRatio*categoryPremium,elasticity,intercept,globalResidual:global,
+    momentum:1+(clamp(change===null||change===undefined?0:change,-30,45)/100)*.55,
+    maturity:.78+(clamp(age===null||age===undefined?365:age,0,1460)/1460)*.32,
+    distribution:1+Math.min(Math.max(chains.length,0),6)*.012,
+    comps:cm[2],compWeight:cm[3]/100
+  };
+});
 const bySlug=new Map(rows.map(r=>[r.slug,r]));
 function evidence(r){
   const out=['NO_TOKEN_RECORDED',r.watch?'HOUSE_WATCHLIST':r.tvl>=R.floor_usd?'ABOVE_FLOOR_OUTSIDE_WATCHLIST':'EARLY_BELOW_FLOOR'];
@@ -42,10 +56,9 @@ function primaryAction(r){
   }
 }
 function primaryCostTime(r){
-  const gas={allocator:'$6',rwa:'$5',lending:'$5',derivative:'$6',dex:'$7',yield:'$5',staking:'$5',payment:'under $8',insurance:'$5',index:'$5',prediction:'$4',infrastructure:'under $8',incentive:'$5',generic:'$5'}[r.kind]||'$5';
+  const cost={allocator:`$${r.capital} of capital plus about $6 network gas`,rwa:`$${r.capital} of capital, possible KYC time, and about $5 gas`,lending:`$${r.capital} supplied plus about $5 gas and borrow interest`,derivative:`$${r.capital} margin, funding or spread cost, and about $6 gas`,dex:`$${r.capital} of liquidity plus swap fees and about $7 gas`,yield:`$${r.capital} deposited plus about $5 gas and any performance fee`,staking:`$${r.capital} staked plus about $5 gas; the opportunity cost is the lock-up`,payment:`$${r.capital} funded plus transfer fees that should stay under $8`,insurance:`$${r.capital} committed plus about $5 gas; claim losses are the risk premium`,index:`$${r.capital} of index exposure plus issuance spread and about $5 gas`,prediction:`$${r.capital} funded, market spread, and about $4 gas`,infrastructure:`$${r.capital} of exposure plus transaction fees that should stay under $8`,incentive:`$${r.capital} committed plus lock-up cost and about $5 gas`,generic:`$${r.capital} of capital plus about $5 network gas`}[r.kind];
   const time={allocator:'20 minutes to compare vaults and deposit',rwa:'30 minutes plus any compliance review',lending:'20 minutes to supply and set the position',derivative:'25 minutes to set up and check liquidation terms',dex:'25 minutes including the test swap',yield:'20 minutes to review the strategy and deposit',staking:"15 minutes to stake, plus the protocol's unbonding period",payment:'20 minutes to fund and transact',insurance:'25 minutes to review terms and enter',index:'20 minutes to inspect the basket and enter',prediction:'20 minutes to select markets and transact',infrastructure:'25 minutes to complete one meaningful flow',incentive:'20 minutes to review the epoch and commit',generic:'20 minutes to read the app flow and transact'}[r.kind];
-  const lead={allocator:`$${r.capital} of capital`,rwa:`$${r.capital} of capital, possible KYC time,`,lending:`$${r.capital} supplied`,derivative:`$${r.capital} margin, funding or spread cost,`,dex:`$${r.capital} of liquidity`,yield:`$${r.capital} deposited`,staking:`$${r.capital} staked`,payment:`$${r.capital} funded`,insurance:`$${r.capital} committed`,index:`$${r.capital} of index exposure`,prediction:`$${r.capital} funded, market spread,`,infrastructure:`$${r.capital} of exposure`,incentive:`$${r.capital} committed`,generic:`$${r.capital} of capital`}[r.kind];
-  return [`${lead} plus about ${gas==='under $8'?'$8':gas} in fees`,time];
+  return [cost,time];
 }
 function secondaryAction(r){
   const chain=r.chains[0]||'the primary chain';
@@ -60,6 +73,7 @@ function farmPlan(r){
   const test=Math.max(15,Math.round(r.capital*.12)),expand=Math.max(25,Math.round(r.capital/4));
   const [pc,pt]=primaryCostTime(r);
   const expansion=alt?`After the first position settles, repeat a smaller $${expand} position on ${alt} only if the same account can be managed safely; otherwise depth on one chain is better than thin activity everywhere. Cost: the added position plus about $4 gas. Time: 15 minutes.`:`The snapshot names only ${chain}, so do not fragment the wallet across chains; after one week, either increase the same position by no more than 25% or leave it unchanged with the reason written down. Cost: optional added capital plus about $3 gas. Time: 10 minutes.`;
+  const budget=Math.max(18,Math.round(r.capital*.08));
   return [
     `Create a fresh wallet dedicated to ${r.name}, fund it with the native gas asset for ${chain}, label the position in a farm log, and store the recovery phrase offline. Cost: about $4 of gas. Time: 10 minutes.`,
     `Read ${r.name}'s ${dueSubject(r)} inside its own app or documentation; write down the exact exit restriction before sizing the farm. Cost: none. Time: 15 minutes.`,
@@ -67,9 +81,11 @@ function farmPlan(r){
     `${primaryAction(r)} Cost: ${pc}. Time: ${pt}.`,
     `${secondaryAction(r)} Cost: about $3 to $8 in fees depending on the chain. Time: 15 minutes after the first week.`,
     expansion,
+    `At day 14, compare gas, fees and slippage already spent with a written operating budget of $${budget}; if spend is above budget, the usage record is unclear, or exit terms changed, halve the position instead of adding activity. Cost: about $3 if reducing. Time: 20 minutes.`,
     `Make one real interaction every 7 days for ${weeks} weeks: deposit, withdraw a small slice, repay, compound, vote, settle or use the product's core flow. Cost: roughly $2 to $6 each week. Time: 10 minutes weekly.`,
     `Keep at least $${r.capital} in the position for ${r.hold} days, then reassess; exit early if TVL falls 20% from entry, withdrawal terms worsen, or points stop accruing. Cost: continued exposure to the position. Time: ${r.hold} days.`,
-    `Record the wallet address, entry date, transaction hashes, chain, position size and exit trigger in the farm log; verify any points or claim page only from links published inside ${r.name}'s own app. Cost: none. Time: 10 minutes.`
+    `Before any future claim or points conversion, verify the announcement inside ${r.name}'s own app, inspect the transaction in the wallet preview, and never sign an unlimited approval or a message reached through a search or advertisement link. Cost: claim gas only. Time: 12 minutes before signing.`,
+    `Close the loop after the hold: withdraw or keep the position for a written reason, reconcile transaction hashes, fees, position size, points evidence and exit result in the farm log, and archive the proof offline. Cost: none. Time: 15 minutes.`
   ];
 }
 function riskNote(r){
@@ -77,8 +93,8 @@ function riskNote(r){
   return txt||'Primary risk is contract execution and governance change; keep the position small enough to unwind within one week.';
 }
 function scenarios(r){
-  const wm=r.watch?1.04:1,base=r.tvl*r.maturity*r.distribution*wm,global=R.global_median_x10000/10000;
-  return {neutral:Math.round(base*r.multiple),global:Math.round(base*global*r.momentum)};
+  const base=r.tvl*r.maturity*r.distribution;
+  return {neutral:Math.round(base*r.effectiveMultiple),global:Math.round(base*r.scaleRatio*r.momentum)};
 }
 function compExamples(r){return (R.comp_examples&&R.comp_examples[r.category])||[]}
 return {R,ix,rows,bySlug,evidence,primaryAction,primaryCostTime,secondaryAction,farmPlan,riskNote,scenarios,compExamples};

@@ -1,7 +1,7 @@
 // Candidate selection, board assembly and the self-checks that mirror the public gate.
 
 import type { BoardRow, Snapshot, SnapshotProtocol } from './types.ts';
-import { categoryComps } from './comps.ts';
+import { categoryComps, scaleRegression } from './comps.ts';
 import { ageDays, cmpText, round4 } from './util.ts';
 import { isRankableCandidate } from './snapshot.ts';
 import {
@@ -37,11 +37,12 @@ export function selectCandidates(snapshot: Snapshot): SnapshotProtocol[] {
 }
 
 export function buildBoard(snapshot: Snapshot): BoardRow[] {
-  const { globalMedian, comps } = categoryComps(snapshot);
+  const scale = scaleRegression(snapshot);
+  const { globalResidual, comps } = categoryComps(snapshot, scale);
   const tokenRates = categoryTokenRates(snapshot);
   const selected = selectCandidates(snapshot);
   const scored = selected.map((p) => {
-    const value = impliedValue(p, snapshot, comps, globalMedian);
+    const value = impliedValue(p, snapshot, comps, globalResidual, scale);
     const age = ageDays(snapshot.as_of, p.listed_at);
     const kind = routeKind(p.category);
     return {
@@ -81,15 +82,19 @@ export function buildBoard(snapshot: Snapshot): BoardRow[] {
     route_kind: s.kind,
     evidence_flags: evidenceFlags(s.p, snapshot, s.value.comp.comparable_count, s.age),
     model: {
-      category_multiple: round4(s.value.comp.shrunk_multiple),
-      raw_category_median: round4(s.value.comp.raw_median_ratio),
-      global_median: round4(globalMedian),
+      category_residual: round4(s.value.comp.shrunk_residual),
+      scale_ratio: round4(s.value.scaleRatio),
+      category_premium: round4(s.value.categoryPremium),
+      effective_multiple: round4(s.value.effectiveMultiple),
+      raw_category_residual: round4(s.value.comp.raw_median_residual),
+      global_residual: round4(globalResidual),
       comparable_count: s.value.comp.comparable_count,
       comp_evidence_weight: round4(s.value.comp.evidence_weight),
       momentum_multiplier: round4(s.value.momentum),
       maturity_multiplier: round4(s.value.maturity),
       distribution_multiplier: round4(s.value.distribution),
-      watchlist_multiplier: round4(s.value.watch),
+      regression_elasticity: round4(scale.elasticity),
+      regression_intercept: round4(scale.intercept),
       neutral_momentum_value_usd: s.value.neutralMomentum,
       global_multiple_value_usd: s.value.globalMultiple,
     },

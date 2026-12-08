@@ -2,7 +2,7 @@
 // for snapshot validation, comparables, scoring, farm-route synthesis, board assembly and encoding.
 
 export { parseSnapshot, SnapshotError, isPreToken, isRankableCandidate, structuralReasons } from './snapshot.ts';
-export { categoryComps, comparisonExamples } from './comps.ts';
+export { categoryComps, comparisonExamples, scaleRegression } from './comps.ts';
 export { buildBoard, boardIssue, selectCandidates, MAX_BOARD_ROWS } from './board.ts';
 export { buildRadar, dataScript, MODEL_VERSION } from './radar.ts';
 export { farmSteps } from './farm.ts';

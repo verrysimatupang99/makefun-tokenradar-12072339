@@ -15,13 +15,21 @@ function miniStep(step,index){
   return `<div class="mini-step"><b>${index+1}</b><span>${U.esc(x.action)}</span><em>${U.esc(x.cost)} · ${U.esc(x.time)}</em></div>`;
 }
 function proofLine(r){
-  const wm=r.watch?1.04:1;
-  return `${U.money(r.tvl)} × cat ${r.multiple.toFixed(4)} × mom ${r.momentum.toFixed(4)} × age ${r.maturity.toFixed(4)} × dist ${r.distribution.toFixed(4)} × wl ${wm.toFixed(4)} = ${U.money(r.value)}`;
+  return `${U.money(r.tvl)} × scale ${r.scaleRatio.toFixed(4)} × premium ${r.categoryPremium.toFixed(4)} × mom ${r.momentum.toFixed(4)} × age ${r.maturity.toFixed(4)} × dist ${r.distribution.toFixed(4)} = ${U.money(r.value)}`;
+}
+const LOOP_STAGES=['wallet','terms','probe','position','manage','expand','budget','weekly','hold','claim','audit'];
+function loopMap(r,plan){
+  const budget=Math.max(18,Math.round(r.capital*.08));
+  return `<div class="loop-map"><div class="loop-title"><b>COMPLETE FARM LOOP · ${plan.length} STAGES</b><span>$${r.capital} position · $${budget} op budget · ${r.hold}d hold</span></div><div class="loop-grid">${LOOP_STAGES.map((name,i)=>`<div class="loop-node${i<4?' hot':''}"><b>${String(i+1).padStart(2,'0')}</b><span>${name}</span></div>`).join('')}</div></div>`;
+}
+function scenarioStrip(r,sc){
+  const delta=x=>`${x>=r.value?'+':''}${(((x/r.value)-1)*100).toFixed(0)}%`;
+  return `<div class="scenario-strip"><div><span>scale curve only</span><b>${U.money(sc.global)}</b><em>${delta(sc.global)}</em></div><div class="base"><span>base model</span><b>${U.money(r.value)}</b><em>rank input</em></div><div><span>momentum neutral</span><b>${U.money(sc.neutral)}</b><em>${delta(sc.neutral)}</em></div></div>`;
 }
 function compBlock(r){
   const xs=D.compExamples(r);
-  if(!xs.length)return `<p class="note small">No exact tokenized category comparable in the snapshot; the multiple falls back toward the global median.</p>`;
-  return xs.map(x=>`<div class="comp-line"><span>${U.esc(x[1])}</span><b>${U.money(x[2])}/${U.money(x[3])} = ${Number(x[4]).toFixed(2)}×</b></div>`).join('');
+  if(!xs.length)return `<p class="note small">No exact tokenized category comparable in the snapshot; the residual premium falls back toward the global scale residual.</p>`;
+  return xs.map(x=>`<div class="comp-line"><span>${U.esc(x[0])}</span><b>${U.money(x[1])}/${U.money(x[2])} = ${Number(x[3]).toFixed(2)}×</b></div>`).join('');
 }
 function renderInspector(){
   const st=window.Board.state,r=D.bySlug.get(st.selected)||D.rows[0],flags=D.evidence(r),plan=D.farmPlan(r),sc=D.scenarios(r);
@@ -41,16 +49,19 @@ function renderInspector(){
     </div>
     <div class="bars"><div class="bar-row"><span>token prob</span><div class="bar-track"><i style="width:${r.prob}%"></i></div><b>${r.prob.toFixed(0)}%</b></div><div class="bar-row"><span>farm difficulty</span><div class="bar-track diff"><i style="width:${r.difficulty}%"></i></div><b>${r.difficulty}/100</b></div><div class="bar-row"><span>confidence</span><div class="bar-track conf"><i style="width:${r.confidence}%"></i></div><b>${r.confidence}/100</b></div></div>
     <div class="proof-line"><b>VALUE PROOF</b><code>${U.esc(proofLine(r))}</code></div>
-    <div class="route-preview"><div class="route-title">COMPLETE FARM LOOP · first proof steps</div>${plan.slice(0,4).map(miniStep).join('')}</div>
+    ${scenarioStrip(r,sc)}
+    ${loopMap(r,plan)}
+    <div class="route-preview"><div class="route-title">FIRST PROOF STEPS · full loop indexed above</div>${plan.slice(0,4).map(miniStep).join('')}</div>
     <div class="detail-split">
       <div class="detail-left">
         <div class="risk-note"><b>Risk posture</b>${U.esc(D.riskNote(r))}</div>
         <div class="section-label">Evidence flags</div><div class="flags">${flags.map(f=>`<span class="flag">${U.esc(f)}</span>`).join('')}</div>
         <div class="section-label">Value ledger</div><div class="ledger">
-          <div><span>TVL base</span><b>${U.money(r.tvl,true)}</b></div><div><span>category multiple · ${r.comps}c · w${r.compWeight.toFixed(2)}</span><b>× ${r.multiple.toFixed(4)}</b></div>
-          <div><span>7d momentum</span><b>× ${r.momentum.toFixed(4)}</b></div><div><span>tokenless maturity</span><b>× ${r.maturity.toFixed(4)}</b></div>
-          <div><span>chain distribution</span><b>× ${r.distribution.toFixed(4)}</b></div><div><span>watchlist integrity</span><b>× ${r.watch?'1.0400':'1.0000'}</b></div>
-          <div><span>if 7d momentum were neutral</span><b>${U.money(sc.neutral)}</b></div><div><span>if category used global median</span><b>${U.money(sc.global)}</b></div>
+          <div><span>TVL base</span><b>${U.money(r.tvl,true)}</b></div><div><span>scale curve ratio · e ${r.elasticity.toFixed(2)}</span><b>× ${r.scaleRatio.toFixed(4)}</b></div>
+          <div><span>shrunk category residual · ${r.comps}c · w${r.compWeight.toFixed(2)}</span><b>${r.residual.toFixed(4)}</b></div><div><span>premium vs global residual ${r.globalResidual.toFixed(4)}</span><b>× ${r.categoryPremium.toFixed(4)}</b></div>
+          <div><span>effective mcap/TVL multiple</span><b>× ${r.effectiveMultiple.toFixed(4)}</b></div><div><span>7d momentum</span><b>× ${r.momentum.toFixed(4)}</b></div>
+          <div><span>tokenless maturity</span><b>× ${r.maturity.toFixed(4)}</b></div><div><span>chain distribution</span><b>× ${r.distribution.toFixed(4)}</b></div>
+          <div><span>if 7d momentum were neutral</span><b>${U.money(sc.neutral)}</b></div><div><span>if category premium were neutral</span><b>${U.money(sc.global)}</b></div>
         </div>
         <div class="section-label">Tokenized comparables used</div><div class="comps-used">${compBlock(r)}</div>
         <div class="section-label">Chains</div><div class="chain-list">${r.chains.map(c=>`<span>${U.esc(c)}</span>`).join('')||'<span>unreported</span>'}</div>
