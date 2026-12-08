@@ -102,8 +102,24 @@ export interface BoardRow {
     regression_intercept: number;
     neutral_momentum_value_usd: number;
     global_multiple_value_usd: number;
+    rank_if_momentum_neutral: number;
+    rank_if_category_neutral: number;
+    rank_stability_score: number;
+  };
+  operator: {
+    operating_budget_usd: number;
+    value_density_x100: number;
+    priority_score: number;
+    campaign_slot: number | null;
   };
   farm_steps: string[];
+}
+
+export interface AuditStage {
+  key: string;
+  label: string;
+  count: number;
+  note: string;
 }
 
 export interface RadarData {
@@ -131,5 +147,7 @@ export interface RadarData {
   comps: unknown[][];
   comp_map: Record<string, unknown[]>;
   comp_examples: Record<string, unknown[]>;
+  audit: AuditStage[];
+  queue: unknown[][];
   totals: Record<string, number>;
 }

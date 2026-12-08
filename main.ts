@@ -82,8 +82,8 @@ writeFileSync(join(outputDir, 'board.json'), `${JSON.stringify({ rows: board }, 
 writeFileSync(join(outputDir, 'data.js'), dataScript(radar));
 
 const dashboardFiles = copyTree(join(root, 'dashboard'), join(outputDir, 'dashboard')).filter((name) => name !== 'data.js');
-writeFileSync(join(outputDir, 'dashboard', 'board-data.js'), dataScript(radar));
-dashboardFiles.push('board-data.js');
+writeFileSync(join(outputDir, 'dashboard', '00-data.js'), dataScript(radar));
+dashboardFiles.push('00-data.js');
 if (!dashboardFiles.includes('index.html')) fail('dashboard/index.html is missing');
 if (!dashboardFiles.some((name) => name.endsWith('.css'))) fail('dashboard has no css file');
 if (!dashboardFiles.some((name) => name.endsWith('.js'))) fail('dashboard has no js file');

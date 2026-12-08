@@ -1,41 +1,6 @@
-/* Row normalization plus the same deterministic route logic encoded in board.json. */
-window.D=(()=>{
+/* Farm-route synthesis mirrored in the static page: category-aware actions, explicit cost, time and closed-loop audit metadata. */
+window.Farm=(()=>{
 'use strict';
-const R=window.RADAR,U=window.U;
-if(!R)return null;
-const ix=Object.fromEntries(R.columns.map((n,i)=>[n,i]));
-const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
-const rows=R.rows.map((a,i)=>{
-  const category=R.categories[a[ix.category]]||'Uncategorized',chains=a[ix.chains].map(c=>R.chain_tokens[c]);
-  const cm=R.comp_map[category]||[R.global_residual_x10000,R.global_residual_x10000,0,0];
-  const change=a[ix.change_7d],age=a[ix.age_days],tvl=a[ix.tvl_usd];
-  const global=R.global_residual_x10000/10000,residual=cm[1]/10000;
-  const elasticity=R.scale_elasticity_x1000000/1000000,intercept=R.scale_intercept_x1000000/1000000;
-  const scaleRatio=Math.exp(intercept+(elasticity-1)*Math.log(Math.max(1,tvl)));
-  const categoryPremium=clamp(global>0?residual/global:1,.45,2.2);
-  return {
-    rank:i+1,slug:a[ix.slug],name:a[ix.name],category,chains,
-    tvl,change,age,value:a[ix.implied_value_usd],prob:a[ix.token_probability_bps]/100,
-    difficulty:a[ix.farm_difficulty_score],confidence:a[ix.value_confidence_score],watch:a[ix.watchlist]===1,
-    capital:tvl>=1e9?500:tvl>=25e7?250:tvl>=5e7?125:60,
-    hold:age===null||age===undefined?42:age<180?63:age<540?49:35,
-    kind:R.route_kinds[a[ix.route_kind]]||'generic',residual,rawResidual:cm[0]/10000,
-    scaleRatio,categoryPremium,effectiveMultiple:scaleRatio*categoryPremium,elasticity,intercept,globalResidual:global,
-    momentum:1+(clamp(change===null||change===undefined?0:change,-30,45)/100)*.55,
-    maturity:.78+(clamp(age===null||age===undefined?365:age,0,1460)/1460)*.32,
-    distribution:1+Math.min(Math.max(chains.length,0),6)*.012,
-    comps:cm[2],compWeight:cm[3]/100
-  };
-});
-const bySlug=new Map(rows.map(r=>[r.slug,r]));
-function evidence(r){
-  const out=['NO_TOKEN_RECORDED',r.watch?'HOUSE_WATCHLIST':r.tvl>=R.floor_usd?'ABOVE_FLOOR_OUTSIDE_WATCHLIST':'EARLY_BELOW_FLOOR'];
-  if(r.change===null||r.change===undefined)out.push('7D_UNREPORTED');else if(r.change>=5)out.push('7D_EXPANSION');else if(r.change<=-5)out.push('7D_CONTRACTION');else out.push('7D_STABLE');
-  if(r.age===null||r.age===undefined)out.push('AGE_UNREPORTED');else if(r.age>=730)out.push('TOKENLESS_'+Math.floor(r.age/365)+'Y_PLUS');else if(r.age>=365)out.push('TOKENLESS_1Y_PLUS');else if(r.age<180)out.push('YOUNG_RECORD');
-  if(r.chains.length>=4)out.push('MULTICHAIN_'+r.chains.length);
-  out.push(r.comps>=5?'COMPS_'+r.comps:r.comps>0?'SPARSE_COMPS_'+r.comps:'NO_EXACT_COMPS');
-  return out;
-}
 function primaryAction(r){
   const chain=r.chains[0]||'the primary chain named in its app';
   switch(r.kind){
@@ -55,10 +20,12 @@ function primaryAction(r){
     default:return `Create one real position of $${r.capital} in ${r.name} on ${chain}, using the core product rather than a peripheral quest, referral or passive wallet-connect page.`;
   }
 }
+const COST={allocator:'$CAPITAL of capital plus about $6 network gas',rwa:'$CAPITAL of capital, possible KYC time, and about $5 gas',lending:'$CAPITAL supplied plus about $5 gas and borrow interest',derivative:'$CAPITAL margin, funding or spread cost, and about $6 gas',dex:'$CAPITAL of liquidity plus swap fees and about $7 gas',yield:'$CAPITAL deposited plus about $5 gas and any performance fee',staking:'$CAPITAL staked plus about $5 gas; the opportunity cost is the lock-up',payment:'$CAPITAL funded plus transfer fees that should stay under $8',insurance:'$CAPITAL committed plus about $5 gas; claim losses are the risk premium',index:'$CAPITAL of index exposure plus issuance spread and about $5 gas',prediction:'$CAPITAL funded, market spread, and about $4 gas',infrastructure:'$CAPITAL of exposure plus transaction fees that should stay under $8',incentive:'$CAPITAL committed plus lock-up cost and about $5 gas',generic:'$CAPITAL of capital plus about $5 network gas'};
+const TIME={allocator:['20 minutes to compare vaults and deposit',20],rwa:['30 minutes plus any compliance review',30],lending:['20 minutes to supply and set the position',20],derivative:['25 minutes to set up and check liquidation terms',25],dex:['25 minutes including the test swap',25],yield:['20 minutes to review the strategy and deposit',20],staking:["15 minutes to stake, plus the protocol's unbonding period",15],payment:['20 minutes to fund and transact',20],insurance:['25 minutes to review terms and enter',25],index:['20 minutes to inspect the basket and enter',20],prediction:['20 minutes to select markets and transact',20],infrastructure:['25 minutes to complete one meaningful flow',25],incentive:['20 minutes to review the epoch and commit',20],generic:['20 minutes to read the app flow and transact',20]};
 function primaryCostTime(r){
-  const cost={allocator:`$${r.capital} of capital plus about $6 network gas`,rwa:`$${r.capital} of capital, possible KYC time, and about $5 gas`,lending:`$${r.capital} supplied plus about $5 gas and borrow interest`,derivative:`$${r.capital} margin, funding or spread cost, and about $6 gas`,dex:`$${r.capital} of liquidity plus swap fees and about $7 gas`,yield:`$${r.capital} deposited plus about $5 gas and any performance fee`,staking:`$${r.capital} staked plus about $5 gas; the opportunity cost is the lock-up`,payment:`$${r.capital} funded plus transfer fees that should stay under $8`,insurance:`$${r.capital} committed plus about $5 gas; claim losses are the risk premium`,index:`$${r.capital} of index exposure plus issuance spread and about $5 gas`,prediction:`$${r.capital} funded, market spread, and about $4 gas`,infrastructure:`$${r.capital} of exposure plus transaction fees that should stay under $8`,incentive:`$${r.capital} committed plus lock-up cost and about $5 gas`,generic:`$${r.capital} of capital plus about $5 network gas`}[r.kind];
-  const time={allocator:'20 minutes to compare vaults and deposit',rwa:'30 minutes plus any compliance review',lending:'20 minutes to supply and set the position',derivative:'25 minutes to set up and check liquidation terms',dex:'25 minutes including the test swap',yield:'20 minutes to review the strategy and deposit',staking:"15 minutes to stake, plus the protocol's unbonding period",payment:'20 minutes to fund and transact',insurance:'25 minutes to review terms and enter',index:'20 minutes to inspect the basket and enter',prediction:'20 minutes to select markets and transact',infrastructure:'25 minutes to complete one meaningful flow',incentive:'20 minutes to review the epoch and commit',generic:'20 minutes to read the app flow and transact'}[r.kind];
-  return [cost,time];
+  const cost=(COST[r.kind]||COST.generic).replace('$CAPITAL','$'+r.capital);
+  const time=TIME[r.kind]||TIME.generic;
+  return [cost,time[0]];
 }
 function secondaryAction(r){
   const chain=r.chains[0]||'the primary chain';
@@ -92,10 +59,9 @@ function riskNote(r){
   const txt={allocator:'Primary risk is curator selection and vault smart-contract failure; size the position so a total loss does not exceed the expected airdrop value.',rwa:'Primary risk is issuer, redemption and compliance friction; verify the exact share class can be transferred or redeemed before scaling beyond the test position.',lending:'Primary risk is liquidation and oracle failure; keep borrow utilization low enough that a 20% collateral drawdown does not force a sale.',derivative:'Primary risk is funding drift and liquidation; the hedge exists to create usage history, not directional profit.',dex:'Primary risk is impermanent loss and pool migration; prefer the deepest pair even when its displayed incentive rate is lower.',yield:'Primary risk is strategy leverage hidden inside the vault; read the underlying positions rather than trusting the headline APY.',staking:'Primary risk is lock-up and slashing; the unbonding period decides whether the position can be exited before any claim window.',payment:'Primary risk is operational custody and channel liquidity; use a small genuine balance rather than circular transfers.',insurance:'Primary risk is adverse claim selection and locked capital; use only the risk tranche whose loss assumption is written down.',index:'Primary risk is basket concentration and issuance spread; verify constituents rather than treating the index as a diversified black box.',prediction:'Primary risk is resolution ambiguity and thin order books; positions are usage evidence, not a directional betting system.',infrastructure:'Primary risk is chain finality, bridge dependency and developer adoption; keep exposure small enough to exit through the tested path.',incentive:'Primary risk is governance capture and lock-up opportunity cost; do not extend a lock merely to chase marginal points.'}[r.kind];
   return txt||'Primary risk is contract execution and governance change; keep the position small enough to unwind within one week.';
 }
-function scenarios(r){
-  const base=r.tvl*r.maturity*r.distribution;
-  return {neutral:Math.round(base*r.effectiveMultiple),global:Math.round(base*r.scaleRatio*r.momentum)};
+function routeStats(r){
+  const t=TIME[r.kind]||TIME.generic,weeks=Math.max(4,Math.ceil(r.hold/7));
+  return {firstProofMinutes:10+15+12+t[1],primaryMinutes:t[1],weeks,opBudget:r.opBudget,setupGas:7,writtenBudget:Math.max(18,Math.round(r.capital*.08))};
 }
-function compExamples(r){return (R.comp_examples&&R.comp_examples[r.category])||[]}
-return {R,ix,rows,bySlug,evidence,primaryAction,primaryCostTime,secondaryAction,farmPlan,riskNote,scenarios,compExamples};
+return {primaryAction,primaryCostTime,secondaryAction,farmPlan,riskNote,routeStats};
 })();

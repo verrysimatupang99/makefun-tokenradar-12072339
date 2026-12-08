@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Token Launch Radar — complete pre-token opportunity terminal</title>
-<link rel="stylesheet" href="visual.css">
+<link rel="stylesheet" href="90-visual.css">
 </head>
 <body>
 <a class="skip" href="#radar-board">Skip to ranked board</a>
@@ -27,10 +27,9 @@
 
   <section class="kpis" id="kpis" aria-label="Radar summary"></section>
 
-  <section class="formula-ribbon" aria-label="Model formula and operating loop">
-    <span class="ribbon-label">VALUE MODEL</span>
-    <code>TVL × fitted scale ratio × shrunk scale-residual premium × momentum × tokenless maturity × chain distribution</code>
-    <span class="loop">snapshot → value → probability/difficulty → costed route → audit</span>
+  <section class="proof-rail" aria-label="Deterministic evidence funnel and operating loop">
+    <div class="proof-flow" id="proofFlow"></div>
+    <div class="model-line"><span class="ribbon-label">VALUE MODEL</span><code>TVL × fitted scale ratio × shrunk scale-residual premium × momentum × tokenless maturity × chain distribution</code><span class="loop">11-stage closed farm loop on every row</span></div>
   </section>
 
   <section class="controls" aria-label="Board controls">
@@ -49,14 +48,15 @@
     <section class="board-panel" aria-label="Ranked protocols">
       <div class="panel-head">
         <div><p class="eyebrow">Ranked value board</p><h2>Pre-token opportunities</h2></div>
-        <div class="board-note">rank order is implied value alone; probability, confidence and difficulty are decision lenses — never a launch-time prediction</div>
+        <div class="board-side"><div class="scan" id="scan" aria-hidden="true"></div><div class="board-note">rank order is implied value alone; probability, confidence, priority and difficulty are decision lenses — never a launch-time prediction</div></div>
       </div>
-      <div class="table-scroll">
+      <div class="table-scroll" id="tableScroll">
         <table>
           <thead id="thead"></thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
+      <div class="cohort-panel" id="cohortPanel"></div>
     </section>
     <aside class="inspector" id="inspector" aria-label="Protocol detail"></aside>
   </main>
@@ -71,17 +71,22 @@
       <div id="coverage"></div>
     </article>
     <article class="card">
+      <div class="card-head"><p class="eyebrow">Deterministic operating order</p><h2>Campaign queue</h2></div>
+      <div id="queuePanel"></div>
+    </article>
+    <article class="card">
       <div class="card-head"><p class="eyebrow">Separated market reference</p><h2>Already-tokenized comparables</h2></div>
       <div id="liveRef"></div>
     </article>
   </section>
 </div>
-<script src="board-data.js"></script>
-<script src="util.js"></script>
-<script src="viewdata.js"></script>
-<script src="detail.js"></script>
-<script src="board.js"></script>
-<script src="method.js"></script>
-<script src="app.js"></script>
+<script src="00-data.js"></script>
+<script src="60-util.js"></script>
+<script src="10-model.js"></script>
+<script src="20-farm.js"></script>
+<script src="50-detail.js"></script>
+<script src="40-board.js"></script>
+<script src="30-method.js"></script>
+<script src="70-app.js"></script>
 </body>
 </html>

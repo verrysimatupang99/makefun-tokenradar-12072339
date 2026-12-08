@@ -11,7 +11,7 @@ function applyHash(){
   }else if(parts[0]==='filter'&&parts[1]){
     document.body.classList.remove('detail-focus');
     const wanted=parts[1]==='watchlist'?'core':parts[1];
-    if([...$('segment').options].some(o=>o.value===wanted)){B.state.segment=wanted;$('segment').value=wanted;B.renderBoard()}
+    if([...$('segment').options].some(o=>o.value===wanted)){B.state.segment=wanted;if(wanted==='queue'&&B.state.sort==='value')B.state.sort='priority';$('segment').value=wanted;$('sort').value=B.state.sort;B.renderBoard()}
   }else if(parts[0]==='board'){
     document.body.classList.remove('detail-focus');B.renderBoard();
   }

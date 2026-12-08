@@ -16,6 +16,7 @@ import {
   valueConfidenceScore,
 } from './scoring.ts';
 import { farmSteps } from './farm.ts';
+import { annotateOperators } from './operator.ts';
 
 export const MAX_BOARD_ROWS = 220;
 
@@ -58,7 +59,7 @@ export function buildBoard(snapshot: Snapshot): BoardRow[] {
     };
   });
   scored.sort((a, b) => b.value.implied - a.value.implied || cmpText(a.p.slug, b.p.slug));
-  return scored.map((s, index) => ({
+  const rows: BoardRow[] = scored.map((s, index) => ({
     rank: index + 1,
     slug: s.p.slug,
     name: s.p.name,
@@ -70,7 +71,7 @@ export function buildBoard(snapshot: Snapshot): BoardRow[] {
     listed_at: s.p.listed_at,
     gecko_id: s.p.gecko_id,
     symbol: s.p.symbol,
-    token_status: 'pre-token',
+    token_status: 'pre-token' as const,
     watchlist: snapshot.watchlist.includes(s.p.slug),
     age_days: s.age,
     implied_value_usd: s.value.implied,
@@ -97,9 +98,36 @@ export function buildBoard(snapshot: Snapshot): BoardRow[] {
       regression_intercept: round4(scale.intercept),
       neutral_momentum_value_usd: s.value.neutralMomentum,
       global_multiple_value_usd: s.value.globalMultiple,
+      rank_if_momentum_neutral: 0,
+      rank_if_category_neutral: 0,
+      rank_stability_score: 0,
+    },
+    operator: {
+      operating_budget_usd: 0,
+      value_density_x100: 0,
+      priority_score: 0,
+      campaign_slot: null,
     },
     farm_steps: farmSteps(s.p, s.age, s.kind).map((step) => (step.length <= 600 ? step : `${step.slice(0, 596)}...`)),
   }));
+  const sensitivityRank = (key: 'neutral_momentum_value_usd' | 'global_multiple_value_usd'): Map<string, number> => new Map(
+    [...rows]
+      .sort((a, b) => b.model[key] - a.model[key] || cmpText(a.slug, b.slug))
+      .map((row, index) => [row.slug, index + 1] as const),
+  );
+  const momentumNeutral = sensitivityRank('neutral_momentum_value_usd');
+  const categoryNeutral = sensitivityRank('global_multiple_value_usd');
+  const maxPossibleSwing = Math.max(1, rows.length - 1);
+  for (const row of rows) {
+    const momentumRank = momentumNeutral.get(row.slug) ?? row.rank;
+    const categoryRank = categoryNeutral.get(row.slug) ?? row.rank;
+    const swing = Math.max(Math.abs(row.rank - momentumRank), Math.abs(row.rank - categoryRank));
+    row.model.rank_if_momentum_neutral = momentumRank;
+    row.model.rank_if_category_neutral = categoryRank;
+    row.model.rank_stability_score = Math.round(100 * (1 - Math.min(1, Math.log1p(swing) / Math.log1p(maxPossibleSwing))));
+  }
+  annotateOperators(rows);
+  return rows;
 }
 
 export function boardIssue(board: BoardRow[], snapshot: Snapshot): string | null {

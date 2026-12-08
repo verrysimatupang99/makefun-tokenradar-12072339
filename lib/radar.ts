@@ -1,13 +1,14 @@
 // Radar payload encoding: compact enough for the dossier, explicit enough that the
 // dashboard can expose the full derivation without a build step or network request.
 
-import type { RadarData, RouteKind, Snapshot } from './types.ts';
+import type { AuditStage, RadarData, RouteKind, Snapshot } from './types.ts';
 import { boardIssue, buildBoard } from './board.ts';
 import { categoryComps, comparisonExamples, compFor, scaleRegression } from './comps.ts';
 import { cmpText, median, round4 } from './util.ts';
 import { isPreToken, isRankableCandidate, structuralReasons } from './snapshot.ts';
+import { campaignQueue } from './operator.ts';
 
-export const MODEL_VERSION = 'atlas-radar-5-residual-scale';
+export const MODEL_VERSION = 'atlas-radar-6-closed-loop';
 export const LIVE_REFERENCE_ROWS = 12;
 
 const ROUTE_KINDS: RouteKind[] = [
@@ -67,6 +68,18 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
   const tokenlessUniverse = snapshot.protocols.filter(isPreToken).length;
   const rankableUniverse = snapshot.protocols.filter(isRankableCandidate).length;
   const structuralExcluded = snapshot.protocols.filter((p) => isPreToken(p) && structuralReasons(p).length > 0).length;
+  const namedProductExcluded = snapshot.protocols.filter((p) => isPreToken(p) && structuralReasons(p).some((r) => r === 'wrapped-or-staked-product-name' || r === 'versioned-product-name')).length;
+  const categoryExcluded = snapshot.protocols.filter((p) => isPreToken(p) && structuralReasons(p).some((r) => r.startsWith('category:'))).length;
+  const queue = campaignQueue(board);
+  const queueRows = queue.slots.map((slot) => [slot.slot, slot.slug, slot.board_rank, slot.capital_usd, slot.priority_score, slot.hold_days]);
+  const audit: AuditStage[] = [
+    { key: 'sealed', label: 'sealed records audited', count: snapshot.protocols.length, note: 'every protocol object in the immutable input' },
+    { key: 'tokenless', label: 'no token recorded', count: tokenlessUniverse, note: 'both gecko_id and symbol are null in the snapshot' },
+    { key: 'separated', label: 'structurally separated', count: structuralExcluded, note: `${categoryExcluded} category exclusions and ${namedProductExcluded} versioned/wrapped/staked name exclusions before ranking` },
+    { key: 'rankable', label: 'rankable launch candidates', count: rankableUniverse, note: 'the complete deterministic opportunity universe' },
+    { key: 'ranked', label: 'rows valued and routed', count: board.length, note: 'every rankable candidate carries 11 costed farm stages' },
+    { key: 'watchlist', label: 'house watchlist covered', count: board.filter((r) => r.watchlist).length, note: `${snapshot.watchlist.length} required floor names` },
+  ];
   const radar: RadarData = {
     as_of: snapshot.as_of,
     source: snapshot.source,
@@ -92,6 +105,8 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
     comps: compRows,
     comp_map: compMap,
     comp_examples: compExamples,
+    audit,
+    queue: queueRows,
     totals: {
       implied_value_usd: totalImplied,
       watchlist_covered: board.filter((r) => r.watchlist).length,
@@ -102,6 +117,11 @@ export function buildRadar(snapshot: Snapshot): { board: ReturnType<typeof build
       large_value_count: board.filter((r) => r.implied_value_usd >= 25_000_000).length,
       expansion_count: board.filter((r) => (r.change_7d ?? -999) >= 5).length,
       exact_comp_rows: board.filter((r) => r.model.comparable_count > 0).length,
+      queue_slots: queue.slots.length,
+      queue_capital_required_usd: queue.capital_required_usd,
+      queue_mean_priority_score: queue.mean_priority_score,
+      median_rank_stability_score: Math.round(median(board.map((r) => r.model.rank_stability_score))),
+      median_operator_priority_score: Math.round(median(board.map((r) => r.operator.priority_score))),
     },
   };
   return { board, radar };
