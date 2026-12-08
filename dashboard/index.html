@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Launch Radar — pre-token protocols ranked</title>
+<title>Token Launch Radar — complete pre-token opportunity terminal</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
     <div class="brandlock">
       <div class="sigil" aria-hidden="true">TLR</div>
       <div>
-        <p class="eyebrow">Analytical terminal · sealed snapshot</p>
+        <p class="eyebrow">Analytical terminal · sealed snapshot · complete rankable universe</p>
         <h1>Token Launch Radar</h1>
         <p class="subtitle" id="subtitle">Pre-token protocols ranked by deterministic implied value</p>
       </div>
@@ -27,10 +27,10 @@
 
   <section class="kpis" id="kpis" aria-label="Radar summary"></section>
 
-  <section class="formula-ribbon" aria-label="Model formula">
+  <section class="formula-ribbon" aria-label="Model formula and operating loop">
     <span class="ribbon-label">VALUE MODEL</span>
     <code>TVL × shrunk category mcap/TVL × momentum × maturity × chain distribution × watchlist integrity</code>
-    <span class="ribbon-note">No protocol names enter the scoring function.</span>
+    <span class="loop">snapshot → value → probability/difficulty → costed route → audit</span>
   </section>
 
   <section class="controls" aria-label="Board controls">
@@ -42,13 +42,14 @@
     <button id="reset" type="button">Reset</button>
     <div class="result-count" id="resultCount">—</div>
   </section>
+  <nav class="quickfilters" id="quickfilters" aria-label="Fast segment filters"></nav>
   <div class="filter-brief" id="filterBrief" aria-live="polite"></div>
 
   <main class="workspace" id="radar-board">
     <section class="board-panel" aria-label="Ranked protocols">
       <div class="panel-head">
         <div><p class="eyebrow">Ranked value board</p><h2>Pre-token opportunities</h2></div>
-        <div class="board-note">implied value is a model claim, not a launch prediction</div>
+        <div class="board-note">rank order is implied value alone; probability, confidence and difficulty are decision lenses — never a launch-time prediction</div>
       </div>
       <div class="table-scroll">
         <table>
@@ -66,7 +67,7 @@
       <div id="methodology"></div>
     </article>
     <article class="card">
-      <div class="card-head"><p class="eyebrow">Floor coverage</p><h2>Watchlist audit</h2></div>
+      <div class="card-head"><p class="eyebrow">Universe coverage</p><h2>Watchlist audit</h2></div>
       <div id="coverage"></div>
     </article>
     <article class="card">
@@ -75,7 +76,12 @@
     </article>
   </section>
 </div>
-<script src="data.js"></script>
+<script src="zz-data.js"></script>
+<script src="util.js"></script>
+<script src="viewdata.js"></script>
+<script src="detail.js"></script>
+<script src="board.js"></script>
+<script src="method.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
